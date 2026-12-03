@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CeroParada | Gestión Industrial ODS 9</title>
+  <link rel="icon" type="image/png" href="/icons/logo.png" />
+  <link rel="apple-touch-icon" href="/icons/logo.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra de navegación superior horizontal -->
+    <header class="navbar">
+      <div class="brand">
+        <img src="/icons/logo.png" alt="Logo CeroParada" class="brand-logo" />
+        <div>
+          <h1>CeroParada</h1>
+          <p id="empresa-nombre">Cargando taller...</p>
+        </div>
+      </div>
+
+      <nav class="nav-links" id="nav-desktop">
+        <button class="nav-btn active" data-view="dashboard">Dashboard</button>
+        <button class="nav-btn" data-view="maquinas">Máquinas y QR</button>
+        <button class="nav-btn" data-view="preventivo">Preventivo</button>
+        <button class="nav-btn" data-view="fallas">Reportar Falla</button>
+        <button class="nav-btn" data-view="inventario">Inventario y Reportes</button>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h2 id="view-title">Panel de Control</h2>
+          <p class="subtitle" id="view-subtitle">Visibilidad en tiempo real del taller y mantenimiento preventivo</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-danger" onclick="switchView('fallas')">Reportar Falla</button>
+          <a class="btn btn-outline" href="/api/reportes/excel" download>Exportar Excel (.xls)</a>
+          <button class="btn btn-outline" onclick="window.print()">Imprimir / PDF</button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="live-strip" id="live-apis-strip"></div>
+
+        <div class="dashboard-columns">
+          <div class="dashboard-col">
+            <div class="card">
+              <div class="card-header">
+                <h3>Alertas de Mantenimiento Preventivo</h3>
+                <button class="btn-link" onclick="switchView('preventivo')">Ver calendario</button>
+              </div>
+              <div id="dash-alertas" class="list-stack scroll-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Horas de Parada y Costo por Máquina</h3>
+                <span class="muted">Análisis para renovación</span>
+              </div>
+              <div id="dash-chart-maquinas" class="chart-list"></div>
+            </div>
+          </div>
+
+          <div class="dashboard-col">
+            <div class="card">
+              <div class="card-header">
+                <h3>Disponibilidad de Flota (ODS 9)</h3>
+              </div>
+              <div id="dash-disponibilidad"></div>
+              <div class="divider"></div>
+              <div class="card-header" style="margin-bottom: 10px;">
+                <h3>Repuestos con Stock Crítico</h3>
+                <button class="btn-link" onclick="switchView('inventario')">Ir a inventario</button>
+              </div>
+              <div id="dash-repuestos" class="list-stack scroll-list-sm"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Incidencias y Órdenes Recientes</h3>
+                <button class="btn-link" onclick="switchView('fallas')">Gestionar</button>
+              </div>
+              <div id="dash-incidencias" class="list-stack scroll-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MÁQUINAS Y QR -->
+      <section class="view" id="view-maquinas">
+        <div class="card">
+          <div class="card-header">
+            <h3>Registrar Nueva Máquina</h3>
+          </div>
+          <form id="form-maquina" class="form-grid">
+            <input name="codigo" placeholder="Código (ej. MAQ-006)" required />
+            <input name="nombre" placeholder="Nombre de la máquina" required />
+            <input name="marca_modelo" placeholder="Marca / Modelo" />
+            <input name="area" placeholder="Área (ej. Mecanizado)" />
+            <input name="horas_uso" type="number" min="0" step="0.5" placeholder="Horas de uso inicial" value="0" />
+            <button type="submit" class="btn btn-primary">Guardar Máquina</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Parque de Maquinaria</h3>
+            <input type="search" id="buscar-maquina" class="search-input" placeholder="Buscar por código, nombre o área..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Máquina</th>
+                  <th>Área</th>
+                  <th>Estado</th>
+                  <th>Horas de Uso</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-maquinas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MANTENIMIENTO PREVENTIVO -->
+      <section class="view" id="view-preventivo">
+        <div class="card">
+          <div class="card-header">
+            <h3>Programar Mantenimiento Preventivo</h3>
+          </div>
+          <form id="form-plan" class="form-grid">
+            <select name="maquina_id" id="plan-maquina-select" required></select>
+            <input name="titulo" placeholder="Tarea (ej. Cambio de aceite hidráulico)" required />
+            <select name="tipo_frecuencia" id="plan-tipo-frecuencia">
+              <option value="fecha">Por calendario (cada X días)</option>
+              <option value="horas">Por uso (cada X horas)</option>
+            </select>
+            <input name="intervalo" id="plan-intervalo" type="number" min="1" value="30" placeholder="Cada cuántos días" required />
+            <button type="submit" class="btn btn-primary">Programar Alerta</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Calendario y Estado de Alertas</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Estado</th>
+                  <th>Máquina</th>
+                  <th>Tarea Preventiva</th>
+                  <th>Programación</th>
+                  <th>Último Mantenimiento</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-planes"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: REPORTAR FALLA (MÓVIL / OPERARIO) -->
+      <section class="view" id="view-fallas">
+        <div class="grid-2">
+          <div class="card highlight-card">
+            <div class="card-header">
+              <h3>Reporte Rápido desde Celular (Operario)</h3>
+            </div>
+            <p class="muted" style="margin-bottom: 12px;">
+              Diseñado para que cualquier operario reporte un problema en menos de 20 segundos al escanear el QR de la máquina.
+            </p>
+            <form id="form-falla" class="form-stack">
+              <label>
+                Máquina afectada
+                <select name="maquina_id" id="falla-maquina-select" required></select>
+              </label>
+              <label>
+                Tu nombre (Operario)
+                <input name="reportado_por" placeholder="Ej. Jorge Quispe" required />
+              </label>
+              <label>
+                Nivel de urgencia
+                <div class="priority-group">
+                  <label class="radio-pill"><input type="radio" name="prioridad" value="baja" /> Baja</label>
+                  <label class="radio-pill"><input type="radio" name="prioridad" value="media" checked /> Media</label>
+                  <label class="radio-pill urgent"><input type="radio" name="prioridad" value="alta" /> Alta (Detiene máquina)</label>
+                </div>
+              </label>
+              <label>
+                Descripción del problema
+                <textarea name="descripcion" rows="3" placeholder="Ej. Ruido inusual en motor principal o fuga de aceite..." required></textarea>
+              </label>
+              <label>
+                Evidencia fotográfica (opcional)
+                <input type="file" id="falla-foto-input" accept="image/*" capture="environment" />
+              </label>
+              <div id="falla-foto-preview" class="photo-preview hidden"></div>
+              <button type="submit" class="btn btn-danger btn-lg">Enviar Reporte de Falla</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Incidencias y Órdenes de Trabajo</h3>
+              <select id="filtro-incidencias" class="filter-select">
+                <option value="todas">Todas</option>
+                <option value="abierta">Abiertas</option>
+                <option value="en_proceso">En proceso</option>
+                <option value="cerrada">Cerradas</option>
+              </select>
+            </div>
+            <div id="lista-incidencias" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: INVENTARIO Y REPORTES -->
+      <section class="view" id="view-inventario">
+        <div class="card">
+          <div class="card-header">
+            <h3>Agregar Repuesto / Insumo</h3>
+          </div>
+          <form id="form-repuesto" class="form-grid">
+            <input name="codigo" placeholder="Código (ej. REP-006)" required />
+            <input name="nombre" placeholder="Nombre del repuesto" required />
+            <input name="unidad" placeholder="Unidad (ej. galón, kit)" value="unidad" />
+            <input name="stock_actual" type="number" min="0" placeholder="Stock actual" value="5" />
+            <input name="stock_minimo" type="number" min="0" placeholder="Stock mínimo" value="2" />
+            <input name="costo_unitario" type="number" min="0" step="0.5" placeholder="Costo (S/)" value="50" />
+            <button type="submit" class="btn btn-primary">Guardar Repuesto</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Inventario de Repuestos</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Repuesto</th>
+                  <th>Stock</th>
+                  <th>Mínimo</th>
+                  <th>Costo Unit.</th>
+                  <th>Movimientos</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-repuestos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Bottom Nav (Mobile-First) -->
+  <nav class="bottom-nav" id="nav-mobile">
+    <button class="nav-btn active" data-view="dashboard">Inicio</button>
+    <button class="nav-btn" data-view="maquinas">Máquinas</button>
+    <button class="nav-btn" data-view="preventivo">Alertas</button>
+    <button class="nav-btn" data-view="fallas">Falla</button>
+    <button class="nav-btn" data-view="inventario">Stock</button>
+  </nav>
+
+  <!-- Modal genérico (Historial / Ficha QR) -->
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Detalle</h3>
+        <button class="btn-icon" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

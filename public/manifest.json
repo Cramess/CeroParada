@@ -1,0 +1,16 @@
+{
+  "name": "CeroParada — Gestión y Mantenimiento Industrial (ODS 9)",
+  "short_name": "CeroParada",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "description": "Plataforma digital simple y económica para gestión de mantenimiento preventivo y correctivo en MYPES industriales.",
+  "icons": [
+    {
+      "src": "/icons/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
